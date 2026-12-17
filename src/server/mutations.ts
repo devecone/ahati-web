@@ -1,9 +1,10 @@
 "use server";
 
-import { updateTag } from "next/cache";
+import { getDictionary, resolveLocale } from "@/i18n";
+import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { isSupabaseConfigured, siteOrigin } from "@/lib/supabase/env";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 import { etbToMinor } from "@/lib/money";
 import { slugify } from "@/lib/slug";
@@ -138,32 +139,47 @@ export async function claimFirstAdmin(
   redirect("/desk");
 }
 
-export async function inviteStaff(
+export async function createStaff(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
-  const { profile } = await requireStaff("admin");
+  await requireStaff("admin");
   const admin = createAdminClient();
-  if (!admin) return { error: "The service role key is required to invite staff." };
+  if (!admin) return { error: "The service role key is required to add staff." };
 
+  const name = text(formData, "name");
   const email = text(formData, "email").toLowerCase();
-  const role = text(formData, "role") === "admin" ? "admin" : "editor";
+  const password = String(formData.get("password") ?? "");
+  const role: StaffRole = text(formData, "role") === "admin" ? "admin" : "editor";
+
+  if (name.length < 2) return { error: "Enter the person’s name." };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return { error: "Enter a valid email." };
   }
+  if (password.length < 8) {
+    return { error: "Use a password of at least 8 characters." };
+  }
 
-  const { error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
-    redirectTo: `${siteOrigin()}/auth/callback?next=/desk`,
-  });
-  if (inviteError) return { error: inviteError.message };
-
-  const { error } = await admin.from("staff_invites").upsert({
+  const { data: created, error } = await admin.auth.admin.createUser({
     email,
-    role,
-    invited_by: profile.id,
+    password,
+    email_confirm: true,
   });
-  if (error) return { error: error.message };
-  return { ok: `An invite is on its way to ${email}.` };
+  if (error || !created.user) return { error: error?.message ?? "Could not create the account." };
+
+  const { error: profileError } = await admin.from("staff_profiles").insert({
+    id: created.user.id,
+    role,
+    display_name: name,
+  });
+  if (profileError) {
+    await admin.auth.admin.deleteUser(created.user.id);
+    return { error: profileError.message };
+  }
+
+  await admin.from("staff_invites").delete().eq("email", email);
+  revalidatePath("/desk/staff");
+  return { ok: `${name} can sign in with that email and password.` };
 }
 
 export async function setStaffRole(
@@ -323,13 +339,14 @@ export async function sendEnquiry(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
-  if (text(formData, "company")) return { ok: "The gallery has your message." };
+  const copy = getDictionary(resolveLocale(text(formData, "locale"))).form;
+  if (text(formData, "company")) return { ok: copy.sent };
   const supabase = await createClient();
-  if (!supabase) return { error: "The gallery cannot take messages yet." };
+  if (!supabase) return { error: copy.unavailable };
 
   const kind = text(formData, "kind") as EnquiryKind;
   if (kind !== "work" && kind !== "contact" && kind !== "commission") {
-    return { error: "This form could not be sent." };
+    return { error: copy.bad };
   }
   const name = text(formData, "name");
   const email = text(formData, "email").toLowerCase();
@@ -338,12 +355,12 @@ export async function sendEnquiry(
   const workId = optional(text(formData, "work_id"));
   const artistId = optional(text(formData, "artist_id"));
 
-  if (name.length < 2 || name.length > 120) return { error: "Enter your name." };
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Enter a valid email." };
+  if (name.length < 2 || name.length > 120) return { error: copy.needName };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: copy.needEmail };
   if (message.length < 10 || message.length > 4000) {
-    return { error: "Write a short message, at least a sentence." };
+    return { error: copy.needMessage };
   }
-  if (kind === "work" && !workId) return { error: "Choose a work to enquire about." };
+  if (kind === "work" && !workId) return { error: copy.needWork };
 
   const { error } = await supabase.from("enquiries").insert({
     kind,
@@ -357,9 +374,9 @@ export async function sendEnquiry(
   });
   if (error) {
     if (error.message.toLowerCase().includes("enquiry_allowed") || error.code === "42501") {
-      return { error: "That email has sent several messages. Try again in a little while." };
+      return { error: copy.rate };
     }
-    return { error: "The message could not be saved. Try again." };
+    return { error: copy.fail };
   }
-  return { ok: "The gallery has your message." };
+  return { ok: copy.sent };
 }

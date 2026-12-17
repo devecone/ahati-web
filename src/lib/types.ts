@@ -8,6 +8,7 @@ export type Category = {
   slug: string;
   name: string;
   sort_order: number;
+  image_path: string | null;
 };
 
 export type Artist = {

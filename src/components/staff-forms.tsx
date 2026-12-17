@@ -1,8 +1,8 @@
 "use client";
 
 import { useActionState } from "react";
-import { inviteStaff, saveCategory, setStaffRole, type ActionState } from "@/server/mutations";
-import type { StaffInvite, StaffProfile } from "@/lib/types";
+import { createStaff, saveCategory, setStaffRole, type ActionState } from "@/server/mutations";
+import type { StaffProfile } from "@/lib/types";
 
 function Note({ state }: { state: ActionState }) {
   if (state?.error) return <p className="text-sm text-sold">{state.error}</p>;
@@ -10,28 +10,36 @@ function Note({ state }: { state: ActionState }) {
   return null;
 }
 
-export function StaffManager({
-  staff,
-  invites,
-}: {
-  staff: StaffProfile[];
-  invites: StaffInvite[];
-}) {
-  const [inviteState, inviteAction, invitePending] = useActionState<ActionState, FormData>(inviteStaff, null);
+export function StaffManager({ staff }: { staff: StaffProfile[] }) {
+  const [createState, createAction, createPending] = useActionState<ActionState, FormData>(createStaff, null);
   const [roleState, roleAction, rolePending] = useActionState<ActionState, FormData>(setStaffRole, null);
 
   return (
     <div className="grid max-w-xl gap-12">
-      <form action={inviteAction} className="grid gap-4">
-        <h2 className="text-xl font-light">Invite</h2>
-        <input className="field" name="email" type="email" required placeholder="Email" />
-        <select className="field" name="role" defaultValue="editor">
-          <option value="editor">Editor</option>
-          <option value="admin">Admin</option>
-        </select>
-        <Note state={inviteState} />
-        <button className="btn" disabled={invitePending} type="submit">
-          {invitePending ? "Sending" : "Send invite"}
+      <form action={createAction} className="grid gap-4">
+        <h2 className="text-xl font-light">Add staff</h2>
+        <label className="grid gap-1 text-sm">
+          Name
+          <input className="field" name="name" required />
+        </label>
+        <label className="grid gap-1 text-sm">
+          Email
+          <input className="field" name="email" type="email" required />
+        </label>
+        <label className="grid gap-1 text-sm">
+          Password
+          <input className="field" name="password" type="password" required minLength={8} />
+        </label>
+        <label className="grid gap-1 text-sm">
+          Role
+          <select className="field" name="role" defaultValue="editor">
+            <option value="editor">Editor</option>
+            <option value="admin">Admin</option>
+          </select>
+        </label>
+        <Note state={createState} />
+        <button className="btn" disabled={createPending} type="submit">
+          {createPending ? "Adding" : "Add staff"}
         </button>
       </form>
       <div>
@@ -39,7 +47,7 @@ export function StaffManager({
         <ul className="mt-4 divide-y divide-line border-y border-line">
           {staff.map((person) => (
             <li key={person.id} className="flex items-center justify-between gap-4 py-3 text-sm">
-              <span>{person.display_name}</span>
+              <span className="desk-name">{person.display_name}</span>
               <form action={roleAction} className="flex items-center gap-3">
                 <input type="hidden" name="id" value={person.id} />
                 <select className="border border-line bg-transparent px-2 py-1" name="role" defaultValue={person.role}>
@@ -55,18 +63,6 @@ export function StaffManager({
         </ul>
         <Note state={roleState} />
       </div>
-      {invites.length > 0 ? (
-        <div>
-          <h2 className="text-xl font-light">Waiting to accept</h2>
-          <ul className="mt-4 text-sm">
-            {invites.map((invite) => (
-              <li key={invite.email}>
-                {invite.email} · {invite.role}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
     </div>
   );
 }

@@ -1,7 +1,10 @@
+import { DeskLoader } from "@/components/desk-loader";
 import { signOut } from "@/server/mutations";
 import { requireStaff } from "@/server/auth";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
+
+export const instant = false;
 
 async function DeskFrame({ children }: { children: ReactNode }) {
   const { profile } = await requireStaff();
@@ -19,7 +22,10 @@ async function DeskFrame({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-full">
       <header className="flex items-center justify-between border-b border-line px-6 py-4">
-        <Link href="/desk" className="wordmark">
+        <Link href="/desk" className="wordmark brand">
+          <span className="brand-mark">
+            <img src="/mark.jpg" alt="" />
+          </span>
           AHATI
         </Link>
         <div className="flex items-center gap-4 text-sm">
@@ -48,7 +54,7 @@ async function DeskFrame({ children }: { children: ReactNode }) {
 
 export default function DeskLayout({ children }: { children: ReactNode }) {
   return (
-    <Suspense fallback={<p className="p-8 text-sm">Opening the desk…</p>}>
+    <Suspense fallback={<DeskLoader />}>
       <DeskFrame>{children}</DeskFrame>
     </Suspense>
   );

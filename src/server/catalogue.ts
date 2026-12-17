@@ -16,7 +16,7 @@ export async function getCategories(): Promise<Category[]> {
   if (!supabase) return [];
   const { data, error } = await supabase
     .from("categories")
-    .select("id, slug, name, sort_order")
+    .select("id, slug, name, sort_order, image_path")
     .order("sort_order");
   if (error) throw new Error(error.message);
   return data ?? [];

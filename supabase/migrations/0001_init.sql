@@ -230,18 +230,23 @@ begin
     old_row := to_jsonb(old);
     new_row := to_jsonb(new);
 
-    if tg_table_name in ('works', 'artists')
-       and old.publish_state is distinct from new.publish_state then
-      next_action := case
-        when new.publish_state = 'published' then 'publish'
-        else 'unpublish'
-      end;
-    elsif tg_table_name = 'works'
-       and old.availability is distinct from new.availability then
-      next_action := 'set_availability';
-    elsif tg_table_name = 'staff_profiles'
-       and old.role is distinct from new.role then
-      next_action := 'set_role';
+    if tg_table_name in ('works', 'artists') then
+      if old.publish_state is distinct from new.publish_state then
+        next_action := case
+          when new.publish_state = 'published' then 'publish'
+          else 'unpublish'
+        end;
+      end if;
+    end if;
+    if tg_table_name = 'works' then
+      if old.availability is distinct from new.availability then
+        next_action := 'set_availability';
+      end if;
+    end if;
+    if tg_table_name = 'staff_profiles' then
+      if old.role is distinct from new.role then
+        next_action := 'set_role';
+      end if;
     end if;
   end if;
 

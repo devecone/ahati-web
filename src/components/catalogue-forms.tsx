@@ -1,8 +1,54 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useRef, useState, type ChangeEvent } from "react";
+import { publicImage } from "@/lib/media";
 import { saveArtist, saveWork, type ActionState } from "@/server/mutations";
 import type { Artist, Category, StaffRole, Work } from "@/lib/types";
+
+function ImageField({
+  name,
+  label,
+  current,
+}: {
+  name: string;
+  label: string;
+  current?: string | null;
+}) {
+  const saved = publicImage(current);
+  const [preview, setPreview] = useState<string | null>(saved);
+  const [picked, setPicked] = useState(false);
+  const blob = useRef<string | null>(null);
+
+  function onChange(event: ChangeEvent<HTMLInputElement>) {
+    if (blob.current) URL.revokeObjectURL(blob.current);
+    blob.current = null;
+    const file = event.target.files?.[0];
+    if (!file) {
+      setPicked(false);
+      setPreview(saved);
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    blob.current = url;
+    setPicked(true);
+    setPreview(url);
+  }
+
+  return (
+    <label className="grid gap-2 text-sm">
+      {label}
+      {preview ? (
+        <img src={preview} alt="" className="h-52 w-40 bg-cream object-contain" />
+      ) : (
+        <span className="flex h-52 w-40 items-end bg-cream p-3 text-xs uppercase tracking-[0.14em] text-muted">
+          No image
+        </span>
+      )}
+      <input name={name} type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={onChange} />
+      {picked ? <span className="text-xs text-muted">This replaces the saved image when you save.</span> : null}
+    </label>
+  );
+}
 
 function ErrorLine({ state }: { state: ActionState }) {
   return state?.error ? <p className="text-sm text-sold">{state.error}</p> : null;
@@ -35,10 +81,7 @@ export function ArtistForm({
         Biography
         <textarea className="field min-h-32" name="bio" defaultValue={artist?.bio ?? ""} />
       </label>
-      <label className="grid gap-1 text-sm">
-        Portrait
-        <input name="portrait" type="file" accept="image/jpeg,image/png,image/webp" />
-      </label>
+      <ImageField name="portrait" label="Portrait" current={artist?.portrait_path} />
       <label className="flex gap-3 text-sm">
         <input type="checkbox" name="featured" defaultChecked={artist?.featured ?? false} />
         Feature on the homepage
@@ -136,14 +179,8 @@ export function WorkForm({
         Description
         <textarea className="field min-h-32" name="description" defaultValue={work?.description ?? ""} />
       </label>
-      <label className="grid gap-1 text-sm">
-        Image
-        <input name="image" type="file" accept="image/jpeg,image/png,image/webp" />
-      </label>
-      <label className="grid gap-1 text-sm">
-        Second image, shown on hover
-        <input name="secondary_image" type="file" accept="image/jpeg,image/png,image/webp" />
-      </label>
+      <ImageField name="image" label="Image" current={work?.image_path} />
+      <ImageField name="secondary_image" label="Second image, shown on hover" current={work?.secondary_image_path} />
       <label className="grid gap-1 text-sm">
         Image description
         <input className="field" name="image_alt" defaultValue={work?.image_alt ?? ""} />
